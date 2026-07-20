@@ -19,7 +19,7 @@
     "@tiptap/starter-kit": "^2.2.0",
     "@tiptap/extension-placeholder": "^2.2.0",
     "@tiptap/extension-character-count": "^2.2.0",
-    "axios": "^1.6.7",
+    "axios": "^1.18.0",
     "react-hot-toast": "^2.4.1",
     "lucide-react": "^0.330.0"
   },
