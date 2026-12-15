@@ -1,14 +1,14 @@
 """Expression Style Analysis — analyzes user's writing style from anchors and writings."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.models.anchor import CognitiveAnchor
 from app.models.writing import Writing
-from app.services.deepseek import deepseek_client
+from app.services.deepseek import AIProviderError, AIUnavailableError, complete_chat
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/style", tags=["style"])
@@ -94,14 +94,16 @@ async def analyze_style(db: Session = Depends(get_db)) -> StyleReport:
 
 如果语料不足，可以返回合理的默认值。请严格以JSON格式返回，只返回JSON对象，不要有其他文字。"""
 
-    resp = deepseek_client.chat.completions.create(
-        model=settings.deepseek_model,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=settings.deepseek_max_tokens_chapter,
-        temperature=0.6,
-    )
-
-    raw = resp.choices[0].message.content or "{}"
+    try:
+        raw = complete_chat(
+            [{"role": "user", "content": prompt}],
+            max_tokens=settings.deepseek_max_tokens_chapter,
+            temperature=0.6,
+        ) or "{}"
+    except AIUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AIProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     raw = raw.strip()
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1]
@@ -110,7 +112,10 @@ async def analyze_style(db: Session = Depends(get_db)) -> StyleReport:
         raw = raw.strip()
 
     import json
-    data = json.loads(raw)
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="AI provider returned invalid JSON") from exc
     return StyleReport(
         vocabulary_preferences=data.get("vocabulary_preferences", []),
         sentence_patterns=data.get("sentence_patterns", []),

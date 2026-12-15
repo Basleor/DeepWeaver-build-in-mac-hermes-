@@ -7,7 +7,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     # DeepSeek API (OpenAI-compatible)
-    deepseek_api_key: str
+    # Optional at startup: core CRUD and the cognitive map work without a key;
+    # AI-assisted endpoints return HTTP 503 until a key is configured.
+    deepseek_api_key: str = ""
     deepseek_model: str = "deepseek-chat"
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_max_tokens_default: int = 2048

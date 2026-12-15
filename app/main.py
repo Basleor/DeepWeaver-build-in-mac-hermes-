@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(
     title="DeepWeaver API",
     description="深构者 — AI 写作守护工具",
-    version="1.0.0",
+    version="0.1.0",
     lifespan=lifespan,
 )
 
