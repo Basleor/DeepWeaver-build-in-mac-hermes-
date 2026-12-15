@@ -9,8 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.models.anchor import CognitiveAnchor
-from app.services.deepseek import deepseek_client
-from app.core.config import settings
+from app.services.deepseek import complete_chat
 
 router = APIRouter(prefix="/api/anchors", tags=["anchors"])
 
@@ -68,35 +67,6 @@ def create_anchor(payload: AnchorCreate, db: Session = Depends(get_db)) -> Cogni
     db.add(anchor)
     db.flush()
     return anchor
-
-
-@router.get("/{anchor_id}", response_model=AnchorResponse)
-def get_anchor(anchor_id: str, db: Session = Depends(get_db)) -> CognitiveAnchor:
-    anchor = db.query(CognitiveAnchor).filter(CognitiveAnchor.id == anchor_id).first()
-    if not anchor:
-        raise HTTPException(status_code=404, detail="Anchor not found")
-    return anchor
-
-
-@router.put("/{anchor_id}", response_model=AnchorResponse)
-def update_anchor(anchor_id: str, payload: AnchorUpdate, db: Session = Depends(get_db)) -> CognitiveAnchor:
-    anchor = db.query(CognitiveAnchor).filter(CognitiveAnchor.id == anchor_id).first()
-    if not anchor:
-        raise HTTPException(status_code=404, detail="Anchor not found")
-    update_data = payload.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
-        setattr(anchor, key, value)
-    db.flush()
-    return anchor
-
-
-@router.delete("/{anchor_id}", status_code=204)
-def delete_anchor(anchor_id: str, db: Session = Depends(get_db)) -> None:
-    anchor = db.query(CognitiveAnchor).filter(CognitiveAnchor.id == anchor_id).first()
-    if not anchor:
-        raise HTTPException(status_code=404, detail="Anchor not found")
-    db.delete(anchor)
-    db.flush()
 
 
 # --- 认知地图 (Cognitive Map) ---
@@ -214,13 +184,11 @@ async def get_cognitive_map(
             )
 
             try:
-                resp = deepseek_client.chat.completions.create(
-                    model=settings.deepseek_model,
-                    messages=[{"role": "user", "content": analysis_prompt}],
+                raw = complete_chat(
+                    [{"role": "user", "content": analysis_prompt}],
                     max_tokens=1000,
                     temperature=0.3,
-                )
-                raw = resp.choices[0].message.content or "[]"
+                ) or "[]"
                 raw = raw.strip()
                 if raw.startswith("```"):
                     raw = raw.split("\n", 1)[-1]
@@ -265,6 +233,35 @@ async def get_cognitive_map(
         graph_density=graph_density,
         cluster_count=cluster_count,
     )
+
+
+@router.get("/{anchor_id}", response_model=AnchorResponse)
+def get_anchor(anchor_id: str, db: Session = Depends(get_db)) -> CognitiveAnchor:
+    anchor = db.query(CognitiveAnchor).filter(CognitiveAnchor.id == anchor_id).first()
+    if not anchor:
+        raise HTTPException(status_code=404, detail="Anchor not found")
+    return anchor
+
+
+@router.put("/{anchor_id}", response_model=AnchorResponse)
+def update_anchor(anchor_id: str, payload: AnchorUpdate, db: Session = Depends(get_db)) -> CognitiveAnchor:
+    anchor = db.query(CognitiveAnchor).filter(CognitiveAnchor.id == anchor_id).first()
+    if not anchor:
+        raise HTTPException(status_code=404, detail="Anchor not found")
+    update_data = payload.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(anchor, key, value)
+    db.flush()
+    return anchor
+
+
+@router.delete("/{anchor_id}", status_code=204)
+def delete_anchor(anchor_id: str, db: Session = Depends(get_db)) -> None:
+    anchor = db.query(CognitiveAnchor).filter(CognitiveAnchor.id == anchor_id).first()
+    if not anchor:
+        raise HTTPException(status_code=404, detail="Anchor not found")
+    db.delete(anchor)
+    db.flush()
 
 
 def _estimate_clusters(edges: list[MapEdge], node_count: int) -> int:
