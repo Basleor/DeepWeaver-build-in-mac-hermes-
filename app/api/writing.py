@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.models.writing import Writing
-from app.services.deepseek import deepseek_client
+from app.services.deepseek import AIProviderError, AIUnavailableError, complete_chat
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/writing", tags=["writing"])
@@ -149,14 +149,16 @@ async def guard_writing(req: GuardRequest) -> GuardResponse:
 {{"originality_score": 85, "suggestions": [...], "contamination_flags": [...]}}
 只返回JSON对象，不要有其他文字。"""
 
-    resp = deepseek_client.chat.completions.create(
-        model=settings.deepseek_model,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=settings.deepseek_max_tokens_chapter,
-        temperature=0.4,
-    )
-
-    raw = resp.choices[0].message.content or "{}"
+    try:
+        raw = complete_chat(
+            [{"role": "user", "content": prompt}],
+            max_tokens=settings.deepseek_max_tokens_chapter,
+            temperature=0.4,
+        ) or "{}"
+    except AIUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AIProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     raw = raw.strip()
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1]
@@ -165,7 +167,10 @@ async def guard_writing(req: GuardRequest) -> GuardResponse:
         raw = raw.strip()
 
     import json
-    data = json.loads(raw)
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="AI provider returned invalid JSON") from exc
     return GuardResponse(
         originality_score=data.get("originality_score", 0),
         suggestions=data.get("suggestions", []),
