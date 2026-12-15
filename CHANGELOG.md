@@ -48,8 +48,10 @@ commit was labeled "V1.0.0" before real-user validation).
 - Frontend toolchain upgraded to Vite 8 / @vitejs/plugin-react 6 / Vitest 5,
   and all Dependabot-flagged dependencies updated to patched versions
   (axios, postcss, react-router, js-yaml, brace-expansion, form-data, and
-  transitive fixes). Major upgrades of React, Tiptap, Tailwind, and ESLint
-  are intentionally deferred to separate, dedicated changes.
+  transitive fixes). React Router was then upgraded to 7.18.7 after CI's
+  audit flagged a high-severity advisory affecting 6.x. Major upgrades of
+  React, Tiptap, Tailwind, and ESLint are intentionally deferred to
+  separate, dedicated changes.
 - Docker images: Python 3.12 backend running as a non-root user with a
   healthcheck; Node 22 frontend build.
 - `.env.example` documents that the API key is optional for core use.
