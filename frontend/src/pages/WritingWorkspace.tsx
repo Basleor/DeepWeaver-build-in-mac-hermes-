@@ -5,7 +5,6 @@ import { Textarea } from "@/components/Input";
 import { useToast } from "@/components/Toast";
 import {
   fetchWritings,
-  fetchWriting,
   createWriting,
   updateWriting,
   deleteWriting,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
-import { Input, Textarea } from "@/components/Input";
+import { Textarea } from "@/components/Input";
 import { generateFrameworks, type Framework } from "@/api/frameworks";
 
 export function Frameworks() {
