@@ -4,12 +4,12 @@ version = "0.1.0"
 description = "DeepWeaver 深构者 — AI 写作守护工具"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.110.0",
-    "uvicorn[standard]>=0.27.0",
-    "sqlalchemy>=2.0.25",
-    "pydantic-settings>=2.1.0",
-    "openai>=1.14.0",
-    "httpx>=0.26.0",
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.34,<1.0",
+    "sqlalchemy>=2.0,<3.0",
+    "pydantic-settings>=2.7,<3.0",
+    "openai>=1.60,<4.0",
+    "httpx>=0.28,<1.0",
 ]
 
 [project.optional-dependencies]
@@ -35,4 +35,5 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
