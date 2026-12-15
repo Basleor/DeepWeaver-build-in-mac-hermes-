@@ -1,10 +1,10 @@
 """Deep Emotion Mining — helps users explore unexpressed emotional layers via DeepSeek."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.services.deepseek import deepseek_client
+from app.services.deepseek import AIProviderError, AIUnavailableError, complete_chat
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/emotion", tags=["emotion"])
@@ -51,14 +51,16 @@ async def mine_emotion(req: EmotionRequest) -> EmotionResponse:
 {{"guiding_questions": [{{"question": "...", "dimension": "...", "guidance": "..."}}], "emotion_dimensions": [{{"name": "...", "intensity": 5, "description": "..."}}]}}
 只返回JSON对象，不要有其他文字。"""
 
-    resp = deepseek_client.chat.completions.create(
-        model=settings.deepseek_model,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=settings.deepseek_max_tokens_chapter,
-        temperature=0.8,
-    )
-
-    raw = resp.choices[0].message.content or "{}"
+    try:
+        raw = complete_chat(
+            [{"role": "user", "content": prompt}],
+            max_tokens=settings.deepseek_max_tokens_chapter,
+            temperature=0.8,
+        ) or "{}"
+    except AIUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AIProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     raw = raw.strip()
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1]
@@ -67,7 +69,10 @@ async def mine_emotion(req: EmotionRequest) -> EmotionResponse:
         raw = raw.strip()
 
     import json
-    data = json.loads(raw)
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="AI provider returned invalid JSON") from exc
     return EmotionResponse(
         keywords=req.keywords,
         guiding_questions=data.get("guiding_questions", []),
