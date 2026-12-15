@@ -1,10 +1,10 @@
 """Expression Framework Generator — generates personalized writing frameworks via DeepSeek."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.services.deepseek import deepseek_client
+from app.services.deepseek import AIProviderError, AIUnavailableError, complete_chat
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/frameworks", tags=["frameworks"])
@@ -44,14 +44,16 @@ async def generate_frameworks(req: FrameworkRequest) -> FrameworkResponse:
 请以JSON数组格式返回，每个元素包含字段：name, description, structure, tone, suitability。
 只返回JSON数组，不要有其他文字。"""
 
-    resp = deepseek_client.chat.completions.create(
-        model=settings.deepseek_model,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=settings.deepseek_max_tokens_chapter,
-        temperature=0.7,
-    )
-
-    raw = resp.choices[0].message.content or "[]"
+    try:
+        raw = complete_chat(
+            [{"role": "user", "content": prompt}],
+            max_tokens=settings.deepseek_max_tokens_chapter,
+            temperature=0.7,
+        ) or "[]"
+    except AIUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AIProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     # Strip markdown code fences if present
     raw = raw.strip()
     if raw.startswith("```"):
@@ -61,5 +63,10 @@ async def generate_frameworks(req: FrameworkRequest) -> FrameworkResponse:
         raw = raw.strip()
 
     import json
-    frameworks = json.loads(raw)
+    try:
+        frameworks = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="AI provider returned invalid JSON") from exc
+    if not isinstance(frameworks, list):
+        raise HTTPException(status_code=502, detail="AI provider returned unexpected JSON shape")
     return FrameworkResponse(idea=req.idea, frameworks=frameworks)
